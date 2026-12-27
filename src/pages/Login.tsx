@@ -1,5 +1,6 @@
 import { FormEvent, useState } from "react";
 import { apiUrl } from "../api";
+import { loginErrorMessage } from "../lib/login-error";
 
 // login_slug de la sucursal Proyecto 90 (id 33). Su custom_domain es
 // 90dias.habitofirme.app, así que el enlace del correo vuelve a este sitio.
@@ -39,9 +40,9 @@ export function Login({ onLogin, onBack, notice }: LoginProps) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email, password }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => null);
       if (!res.ok) {
-        setError(data.detail || data.error || "Credenciales inválidas");
+        setError(loginErrorMessage(data));
         return;
       }
       const branch = Array.isArray(data.branches)
