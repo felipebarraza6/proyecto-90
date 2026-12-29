@@ -4964,9 +4964,13 @@ export interface paths {
         options?: never;
         head?: never;
         /**
-         * @description Toggle seguro de un módulo mediante { is_enabled: bool }.
-         *     Ejecuta la misma lógica de negocio que enable/disable:
-         *     validación de plan, tracking de usuario/fecha y propagación de submódulos.
+         * @description PATCH parcial de un módulo. Body (ambos opcionales, al menos uno):
+         *     - ``{ is_enabled: bool }``: toggle seguro. Ejecuta la misma lógica de
+         *       negocio que enable/disable: validación de plan, tracking de
+         *       usuario/fecha y propagación de submódulos.
+         *     - ``{ configuration_data: {...} }``: JSON libre del módulo (config de
+         *       estaciones del POS, etc.). Se fusiona por clave de primer nivel con el
+         *       valor existente para no pisar claves ajenas (p. ej. submodule_config).
          */
         patch: operations["branches_modules_partial_update"];
         trace?: never;
@@ -20095,6 +20099,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/printing/qz/certificate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["printing_qz_certificate_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/printing/qz/sign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["printing_qz_sign_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/privacy/breaches/": {
         parameters: {
             query?: never;
@@ -21704,6 +21740,33 @@ export interface paths {
          *     Throttle anónimo estándar (igual que el catálogo de planes).
          */
         get: operations["public_landing_config_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/public/landing-stats/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Cifras públicas de la landing
+         * @description Cifras públicas de la landing: agregados anónimos de los clientes.
+         *
+         *     GET /api/public/landing-stats/?group=<slug> | ?slug=<login_slug> | ?branch=<login_slug> | Host
+         *
+         *     Misma resolución de grupo que landing-config. Solo conteos totales
+         *     (negocios, sucursales, órdenes, comandas, uso por módulo); nunca nombres
+         *     ni montos. Con menos de 3 negocios responde available=false y ceros.
+         *     Calculado con caché de 1 hora en la API.
+         */
+        get: operations["public_landing_stats_retrieve"];
         put?: never;
         post?: never;
         delete?: never;
@@ -30952,19 +31015,62 @@ export interface paths {
         get: operations["water_readings_retrieve"];
         /**
          * Actualizar lectura
-         * @description Lecturas mensuales por medidor.
+         * @description Exige motivo. Si la medición está bloqueada, responde 409 antes de validar el valor.
          */
         put: operations["water_readings_update"];
         post?: never;
         /**
-         * Eliminar lectura
+         * Eliminar lectura no está permitido
          * @description Lecturas mensuales por medidor.
          */
         delete: operations["water_readings_destroy"];
         options?: never;
         head?: never;
-        /** @description Lecturas mensuales por medidor. */
+        /**
+         * Actualizar lectura parcialmente
+         * @description Exige motivo aunque el PATCH no cambie otros campos.
+         */
         patch: operations["water_readings_partial_update"];
+        trace?: never;
+    };
+    "/api/water/readings/{id}/anular/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Anular medición
+         * @description Lecturas mensuales por medidor.
+         */
+        post: operations["water_readings_anular_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/water/readings/{id}/historial/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Historial de la medición
+         * @description Lecturas mensuales por medidor.
+         */
+        get: operations["water_readings_historial_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/water/readings/import-csv/": {
@@ -66789,6 +66895,7 @@ export interface components {
              * Format: double
              */
             current_reading?: number;
+            motivo?: string;
         };
         PatchedWebhookEndpointRequest: {
             /** Nombre */
@@ -71622,6 +71729,26 @@ export interface components {
             readonly content: {
                 [key: string]: unknown;
             } | null;
+        };
+        /** @description Cifras públicas agregadas y anónimas de los clientes de un grupo. */
+        PublicLandingStats: {
+            available: boolean;
+            businesses: number;
+            branches: number;
+            orders_processed: number;
+            orders_last_30_days: number;
+            kitchen_tickets: number;
+            modules: components["schemas"]["PublicLandingStatsModule"][];
+            /** Format: date */
+            since: string | null;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        /** @description Uso de un módulo entre los clientes del grupo. */
+        PublicLandingStatsModule: {
+            module: string;
+            label: string;
+            branches: number;
         };
         /** @description Serializador público para configuración de login */
         PublicLoginTheme: {
@@ -80657,6 +80784,25 @@ export interface components {
              * @description Fecha de creacion.
              */
             readonly created: string;
+            readonly editable: boolean;
+            readonly motivo_bloqueo: string | null;
+            readonly anulada: boolean;
+            readonly anulada_por: number | null;
+            readonly anulada_por_nombre: string | null;
+            /** Format: date-time */
+            readonly anulada_en: string | null;
+            readonly motivo_anulacion: string | null;
+        };
+        /** @description Fila del historial propio de una medición. No está paginada. */
+        WaterReadingAuditLog: {
+            readonly usuario: string;
+            usuario_id: number | null;
+            /** Format: date-time */
+            fecha: string;
+            readonly accion: string;
+            motivo: string;
+            valores_anteriores: unknown;
+            valores_nuevos: unknown;
         };
         WaterReadingRequest: {
             /** Medidor */
@@ -80671,6 +80817,11 @@ export interface components {
              * Format: double
              */
             current_reading: number;
+            motivo?: string;
+        };
+        /** @description Cuerpo de POST /api/water/readings/{id}/anular/. */
+        WaterReadingVoidRequestRequest: {
+            motivo: string;
         };
         WebhookEndpoint: {
             /** Format: uuid */
@@ -122496,6 +122647,46 @@ export interface operations {
             };
         };
     };
+    printing_qz_certificate_retrieve: {
+        parameters: {
+            query?: {
+                format?: "binary" | "json";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    printing_qz_sign_create: {
+        parameters: {
+            query?: {
+                format?: "binary" | "json";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     privacy_breaches_list: {
         parameters: {
             query?: {
@@ -125606,6 +125797,35 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["PublicLandingConfig"];
                     "*/*": components["schemas"]["PublicLandingConfig"];
+                };
+            };
+            /** @description No response body */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    public_landing_stats_retrieve: {
+        parameters: {
+            query?: {
+                format?: "binary" | "json";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicLandingStats"];
+                    "*/*": components["schemas"]["PublicLandingStats"];
                 };
             };
             /** @description No response body */
@@ -143497,6 +143717,8 @@ export interface operations {
         parameters: {
             query?: {
                 format?: "binary" | "json";
+                /** @description Por defecto se incluyen las mediciones anuladas. false, 0 o no las ocultan. Solo aplica al listado. */
+                incluir_anuladas?: string;
                 meter?: number;
                 /** @description Un número de página dentro del conjunto de resultados paginado. */
                 page?: number;
@@ -143624,8 +143846,8 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description No response body */
-            204: {
+            /** @description Usar POST /api/water/readings/{id}/anular/. */
+            405: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -143660,6 +143882,83 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["WaterReading"];
                     "*/*": components["schemas"]["WaterReading"];
+                };
+            };
+        };
+    };
+    water_readings_anular_create: {
+        parameters: {
+            query?: {
+                format?: "binary" | "json";
+            };
+            header?: never;
+            path: {
+                /** @description Un valor de entero único que identifique este Lectura. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WaterReadingVoidRequestRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["WaterReadingVoidRequestRequest"];
+                "multipart/form-data": components["schemas"]["WaterReadingVoidRequestRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WaterReading"];
+                    "*/*": components["schemas"]["WaterReading"];
+                };
+            };
+            /** @description Motivo faltante, en blanco o demasiado largo. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description La medición no se puede anular. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    water_readings_historial_list: {
+        parameters: {
+            query?: {
+                format?: "binary" | "json";
+                meter?: number;
+                period?: string;
+                /**
+                 * @description * `MANUAL` - Captura manual
+                 *     * `CSV` - Carga masiva
+                 */
+                source?: "CSV" | "MANUAL";
+            };
+            header?: never;
+            path: {
+                /** @description Un valor de entero único que identifique este Lectura. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WaterReadingAuditLog"][];
+                    "*/*": components["schemas"]["WaterReadingAuditLog"][];
                 };
             };
         };
