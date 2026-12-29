@@ -1,5 +1,6 @@
 "use client";
 
+import { trackingDays } from "./continuity";
 import { useEffect, useMemo, useState } from "react";
 import {
   challengeWeeks,
@@ -89,9 +90,9 @@ export function NutritionDailyTracker({
   panelConfig?: PanelConfig | null;
 }) {
   const start = useMemo(() => dateAt(startDate), [startDate]);
-  const weeks = challengeWeeks(panelConfig);
-  const challengeLen =
-    panelConfig?.challenge_length_days ?? PANEL_CONFIG_DEFAULTS.challenge_length_days;
+  const challengeLen = trackingDays(start, chileToday(panelConfig?.timezone),
+    panelConfig?.challenge_length_days ?? PANEL_CONFIG_DEFAULTS.challenge_length_days);
+  const weeks = challengeWeeks({ challenge_length_days: challengeLen });
   const [week, setWeek] = useState(() => initialWeek(start, weeks));
   useEffect(() => {
     setWeek(initialWeek(start, weeks));
@@ -241,9 +242,9 @@ export function NutritionDailyReview({
     () => dateAt(person.challenge_start || person.assigned_at || person.created_at),
     [person.challenge_start, person.assigned_at, person.created_at],
   );
-  const weeks = challengeWeeks(panelConfig);
-  const challengeLen =
-    panelConfig?.challenge_length_days ?? PANEL_CONFIG_DEFAULTS.challenge_length_days;
+  const challengeLen = trackingDays(start, chileToday(panelConfig?.timezone),
+    panelConfig?.challenge_length_days ?? PANEL_CONFIG_DEFAULTS.challenge_length_days);
+  const weeks = challengeWeeks({ challenge_length_days: challengeLen });
   const [week, setWeek] = useState(() => initialWeek(start, weeks));
   useEffect(() => {
     setWeek(initialWeek(start, weeks));

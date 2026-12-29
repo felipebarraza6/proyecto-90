@@ -25,8 +25,13 @@ export function formatKgDelta(delta: number): string {
   return `${abs} kg`;
 }
 
+function continuationDays(person: Row) {
+  return (adherenceStagesOf(person) ?? []).map(stage => Number(stage.day))
+    .filter(day => day > 90 && day % 30 === 0);
+}
+
 export function formatWeightTrail(person: Row): { text: string; delta: string } {
-  const nums = [person.weight, person.weight_day_30, person.weight_day_60, person.weight_day_90].map(finite);
+  const nums = [person.weight, person.weight_day_30, person.weight_day_60, person.weight_day_90, ...continuationDays(person).map(day => person[`weight_day_${day}`])].map(finite);
   const text = `${nums.map((num) => (num == null ? "—" : formatKgAmount(num))).join(" → ")} kg`;
   const start = nums[0];
   const later = nums.slice(1).filter((num): num is number => num != null);
@@ -96,7 +101,9 @@ function csvKg(value: unknown): string {
 }
 
 export function participantSummaryCsv(people: Row[]): string {
-  const header = "nombre,email,dia,peso_0,peso_30,peso_60,peso_90,delta_kg,adherencia_0_30,adherencia_30_60,adherencia_60_90,adherencia_total";
+  const extra = [...new Set(people.flatMap(continuationDays))].sort((a,b) => a-b);
+  const header = "nombre,email,dia,peso_0,peso_30,peso_60,peso_90,delta_kg,adherencia_0_30,adherencia_30_60,adherencia_60_90,adherencia_total"
+    + extra.map(day => `,peso_${day},adherencia_${day-29}_${day}`).join("");
   const lines = people.map((person) => {
     const name = `${String(person.first_name || "")} ${String(person.last_name || "")}`.trim();
     const trail = formatWeightTrail(person);
@@ -114,6 +121,7 @@ export function participantSummaryCsv(people: Row[]): string {
       csvNum(person.adherence_day_60),
       csvNum(person.adherence_day_90),
       csvNum(person.adherence),
+      ...extra.flatMap(day => [csvKg(person[`weight_day_${day}`]), csvNum(person[`adherence_day_${day}`])]),
     ].join(",");
   });
   return [header, ...lines].join("\n");

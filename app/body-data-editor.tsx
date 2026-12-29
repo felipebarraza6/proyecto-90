@@ -1,5 +1,6 @@
 "use client";
 
+import { controlDays } from "./continuity";
 import { useState } from "react";
 import { heightCmForDisplay, normalizeHeightInputCm } from "./height";
 import { PANEL_CONFIG_DEFAULTS } from "./weekly-panel/panelConfig";
@@ -91,7 +92,9 @@ export function BodyDataEditor({
   startOpen?: boolean;
   panelConfig?: PanelConfig | null;
 }) {
-  const milestoneDays = milestoneDaysOf(panelConfig);
+  const elapsed = Number(person.adherence_elapsed_days || 0);
+  const milestoneDays = controlDays(milestoneDaysOf(panelConfig), elapsed, panelConfig?.challenge_length_days)
+    .filter(day => day <= 90 || day <= elapsed);
   const [openEditor, setOpenEditor] = useState(startOpen);
   const [baseline, setBaseline] = useState<Values>(() => valuesOf(person, milestoneDays));
   const [values, setValues] = useState<Values>(() => valuesOf(person, milestoneDays));

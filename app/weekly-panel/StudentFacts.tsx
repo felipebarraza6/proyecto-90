@@ -98,11 +98,12 @@ export function StudentFacts({
   participantWeight?: ParticipantWeightSource | null;
 }) {
   const { profile, weekly, training_progress: progress } = data;
-  const { percent_decimals, milestone_days, challenge_length_days, thresholds } = usePanelStats();
+  const { percent_decimals, milestone_days: configuredDays, challenge_length_days, thresholds } = usePanelStats();
   const trainingLabel = trainingProgressDisplay(progress, { weekClosed });
   const changed = profile.nutrition_targets.changed_in_week || [];
   const weight = profile.weight || { initial: null, milestones: [], latest: null };
   const panelMilestones = (weight.milestones || []).map((item) => ({ day: item.day, kg: item.kg }));
+  const milestone_days = [...new Set([...configuredDays, ...panelMilestones.map(item => item.day)])].sort((a,b) => a-b);
   const resolved = resolveStudentWeightCards({
     milestoneDays: milestone_days,
     panelInitialKg: weight.initial?.kg ?? null,
@@ -194,7 +195,7 @@ export function StudentFacts({
             {formatDateLong(profile.challenge_start)}
             {profile.challenge_day != null ? (
               <small>
-                día {profile.challenge_day}/{challenge_length_days} · semana{" "}
+                día {profile.challenge_day}{Number(profile.challenge_day) <= challenge_length_days ? `/${challenge_length_days}` : " · continuidad"} · semana{" "}
                 {profile.challenge_week ?? "—"} del desafío
               </small>
             ) : (
