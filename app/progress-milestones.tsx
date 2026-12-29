@@ -1,5 +1,6 @@
 "use client";
 
+import { controlDays } from "./continuity";
 import { useEffect, useMemo, useState } from "react";
 import { formatMilestoneAdherence } from "./milestone-status";
 import { formatKgAmount } from "./participant-summary";
@@ -11,6 +12,8 @@ import type { PanelConfig } from "./weekly-panel/types";
 
 type Row = Record<string, unknown>;
 
+const EMPTY_CHECKPOINTS: Row[] = [];
+
 function valueFor(person: Row, checkpoints: Row[], day: number, key: "weight" | "adherence") {
   if (day === 0) return key === "weight" ? person.weight : null;
   if (key === "weight")
@@ -20,7 +23,7 @@ function valueFor(person: Row, checkpoints: Row[], day: number, key: "weight" | 
 
 export function ProgressMilestones({
   person,
-  checkpoints = [],
+  checkpoints = EMPTY_CHECKPOINTS,
   currentDay,
   editable = false,
   act,
@@ -35,12 +38,14 @@ export function ProgressMilestones({
   panelConfig?: PanelConfig | null;
   variant?: "default" | "weight-only";
 }) {
-  const milestoneDays = panelConfig?.milestone_days?.length
+  const configuredDays = panelConfig?.milestone_days?.length
     ? panelConfig.milestone_days
     : PANEL_CONFIG_DEFAULTS.milestone_days;
   const challengeDays =
     panelConfig?.challenge_length_days ?? PANEL_CONFIG_DEFAULTS.challenge_length_days;
-  const dayNow = currentDay ?? challengeDays;
+  const dayNow = Number(person.adherence_elapsed_days ?? currentDay ?? challengeDays);
+  const milestoneDays = useMemo(() => controlDays(configuredDays, dayNow, challengeDays),
+    [configuredDays, dayNow, challengeDays]);
   const weightMin = panelConfig?.weight_min_kg ?? PANEL_CONFIG_DEFAULTS.weight_min_kg;
   const weightMax = panelConfig?.weight_max_kg ?? PANEL_CONFIG_DEFAULTS.weight_max_kg;
   const days = useMemo(() => [0, ...milestoneDays], [milestoneDays]);
@@ -69,7 +74,7 @@ export function ProgressMilestones({
             Una fotografía comparable de tu avance al inicio y en los días {daysLabel}.
           </p>
         </div>
-        {variant === "default" && <span className="milestone-formula">{formula}</span>}
+        {variant === "default" && <span className="milestone-formula">{dayNow > 90 ? "Desde el día 91, controles cada 30 días" : formula}</span>}
       </header>
       <div className={variant === "weight-only" ? "milestone-grid weight-tiles" : "milestone-grid"}>
         {days.map((day) => {

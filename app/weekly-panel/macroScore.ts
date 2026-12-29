@@ -264,7 +264,7 @@ export function buildPlanSyncMacroTargetBody(input: {
   effective_from?: string | null;
 }): MacroTargetSaveBodyLike {
   return {
-    period: periodForChallengeDay(input.day),
+    period: input.day > 90 ? null : periodForChallengeDay(input.day),
     calories: input.calories,
     protein: input.protein,
     carbs: input.carbs ?? null,

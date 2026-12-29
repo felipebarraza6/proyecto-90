@@ -1,4 +1,4 @@
-export type StageLabel = "0–30" | "30–60" | "60–90" | "Total";
+export type StageLabel = "0–30" | "30–60" | "60–90" | "Total" | `${number}–${number}`;
 export type StageNote = "En curso" | "Completado" | "Aún no" | "0–hoy" | "en curso" | "en espera";
 
 export type AdherenceStageStatus = "done" | "current" | "locked";
@@ -121,5 +121,11 @@ export function stageRows(
     if (currentDay > stage.end) return { label: stage.label, value: formatPct(pct), note: "Completado" };
     return { label: stage.label, value: formatPct(pct), note: "En curso" };
   });
+  for (const stage of stages ?? []) {
+    const day = Number(stage.day);
+    if (day <= 90 || !Number.isFinite(day) || day % 30 !== 0) continue;
+    const note = stage.status === "done" ? "Completado" : stage.status === "current" ? "en curso" : "en espera";
+    rows.push({ label: `${day - 29}–${day}`, value: formatPct(finiteNumber(stage.pct)), note });
+  }
   return [...rows, { label: "Total", value: formatPct(adherence.total), note: "0–hoy" }];
 }

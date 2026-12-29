@@ -74,7 +74,7 @@ export function DailyClosure({
           ) + 1;
         const challengeLen =
           panelConfig?.challenge_length_days ?? PANEL_CONFIG_DEFAULTS.challenge_length_days;
-        if (day > challengeLen) return null;
+        if (day > Math.max(challengeLen, Number(person.adherence_elapsed_days || 0))) return null;
         const cells: Partial<Record<ClosureHabit, CellState>> = {};
         for (const habit of habits) {
           if (habit === "training") {
@@ -108,6 +108,7 @@ export function DailyClosure({
         }
         const missing = habits.filter((habit) => cells[habit] === "unlogged");
         return {
+          day,
           person,
           cells,
           missing,
@@ -269,23 +270,7 @@ export function DailyClosure({
                     <b>{nameOf(row.person)}</b>
                   </td>
                   <td>
-                    {Math.max(
-                      1,
-                      Math.min(
-                        panelConfig?.challenge_length_days ??
-                          PANEL_CONFIG_DEFAULTS.challenge_length_days,
-                        Math.floor(
-                          (new Date(`${date}T12:00:00Z`).getTime() -
-                            new Date(
-                              `${String(row.person.challenge_start || row.person.assigned_at || "").slice(0, 10)}T12:00:00Z`,
-                            ).getTime()) /
-                            86400000,
-                        ) + 1,
-                      ),
-                    )}
-                    /
-                    {panelConfig?.challenge_length_days ??
-                      PANEL_CONFIG_DEFAULTS.challenge_length_days}
+                    Día {row.day}
                   </td>
                   {habits.includes("training") && (
                     <td>
