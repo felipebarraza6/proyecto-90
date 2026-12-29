@@ -132,7 +132,7 @@ export function NutritionDailyTracker({
     <section className="daily-nutrition">
       <header>
         <div>
-          <span className="eyebrow">REGISTRO DIARIO · DÍA 1 AL 90</span>
+          <span className="eyebrow">REGISTRO DIARIO · SEMANA {week}</span>
           <h2>Mis macros reales</h2>
           <p>Ingresa los valores que obtuviste en tu aplicación de registro. {rangeHelp(panelConfig)}</p>
         </div>

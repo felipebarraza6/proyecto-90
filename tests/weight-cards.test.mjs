@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { resolveStudentWeightCards } from "../app/weekly-panel/weightCards.ts";
+import { participantWeightFromRow, resolveStudentWeightCards } from "../app/weekly-panel/weightCards.ts";
 
 const days = [30, 60, 90];
 
@@ -80,4 +80,16 @@ describe("tarjetas de peso de la ficha", () => {
     assert.equal(cards.milestones.find((row) => row.day === 60)?.kg, null);
     assert.equal(cards.correctedFromParticipant, false);
   });
+});
+
+it("lee los controles de continuidad sin sustituir los pendientes por el último peso", () => {
+  const participant = participantWeightFromRow({
+    weight: 80, weight_day_90: 76, weight_day_120: "75", weight_day_150: 73, latest_weight: 73,
+  }, days);
+  const cards = resolveStudentWeightCards({
+    ...contaminated, milestoneDays: [...days, 120, 150, 180], participant,
+  });
+  assert.deepEqual(cards.milestones.slice(3), [
+    {day:120, kg:75}, {day:150, kg:73}, {day:180, kg:null},
+  ]);
 });

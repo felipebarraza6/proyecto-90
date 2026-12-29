@@ -18,7 +18,13 @@ export function participantWeightFromRow(
 ): ParticipantWeightSource | null {
   if (!person) return null;
   const milestones: Record<number, number | null> = {};
-  for (const day of milestoneDays) {
+  // El panel configura los hitos iniciales. La ficha añade los de continuidad.
+  const days = new Set(milestoneDays);
+  for (const key of Object.keys(person)) {
+    const match = /^weight_day_(\d+)$/.exec(key);
+    if (match) days.add(Number(match[1]));
+  }
+  for (const day of days) {
     const raw = person[`weight_day_${day}`];
     const num = Number(raw);
     milestones[day] = raw == null || raw === "" || !Number.isFinite(num) ? null : num;
